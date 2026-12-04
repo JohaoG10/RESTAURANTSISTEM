@@ -6,7 +6,7 @@ out="${1:-evidencias}"
 mkdir -p "$out"
 export TERM=dumb NO_COLOR=1
 k() { kubectl -n "$ns" "$@"; }
-ar() { k argo rollouts "$@"; }
+ar() { kubectl argo rollouts -n "$ns" "$@"; }
 run() { printf '\n$ %s\n' "$*"; "$@"; }
 stage() {
   local label=$1; shift
