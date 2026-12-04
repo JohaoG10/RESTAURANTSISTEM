@@ -1,0 +1,79 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: demo-canary
+  namespace: entrega-progresiva
+spec:
+  replicas: 5
+  revisionHistoryLimit: 5
+  rollbackWindow:
+    revisions: 3
+  progressDeadlineSeconds: 300
+  minReadySeconds: 2
+  selector:
+    matchLabels:
+      app: demo-canary
+  template:
+    metadata:
+      labels:
+        app: demo-canary
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27.5-alpine
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              cat > /etc/nginx/conf.d/default.conf <<EOF
+              server {
+                listen 8080;
+                default_type text/plain;
+                location = /healthz { return 200 "ready\n"; }
+                location = / { return ${APP_STATUS} "${APP_VERSION}\n"; }
+              }
+              EOF
+              exec nginx -g 'daemon off;'
+          env:
+            - name: APP_VERSION
+              value: v1
+            - name: APP_STATUS
+              value: "200"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 20m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+  strategy:
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+      steps:
+        - setWeight: 20
+        - pause:
+            duration: 20s
+        - pause: {}
+        - setWeight: 40
+        - pause:
+            duration: 20s
+        - pause: {}
+        - setWeight: 60
+        - pause:
+            duration: 20s
+        - pause: {}
+        - setWeight: 80
+        - pause:
+            duration: 20s
+        - pause: {}
+        - setWeight: 100
+        - pause:
+            duration: 20s
+        - pause: {}

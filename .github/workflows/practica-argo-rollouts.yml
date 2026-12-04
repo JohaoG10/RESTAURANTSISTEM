@@ -1,0 +1,47 @@
+name: Práctica Argo Rollouts
+on:
+  push:
+    branches: [practica-argo-rollouts]
+    paths:
+      - 'argo-rollouts-lab/**'
+      - '.github/workflows/practica-argo-rollouts.yml'
+permissions:
+  contents: read
+jobs:
+  laboratorio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: argo-rollouts-lab
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar clúster y controlador
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lab-bin"
+          curl --fail --silent --show-error --location --retry 3 https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64 -o "$RUNNER_TEMP/lab-bin/kind"
+          curl --fail --silent --show-error --location --retry 3 https://github.com/argoproj/argo-rollouts/releases/download/v1.9.3/kubectl-argo-rollouts-linux-amd64 -o "$RUNNER_TEMP/lab-bin/kubectl-argo-rollouts"
+          chmod +x "$RUNNER_TEMP/lab-bin/"*
+          echo "$RUNNER_TEMP/lab-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/lab-bin/kind" create cluster --name entrega-progresiva --image kindest/node:v1.32.2 --wait 120s
+          kubectl create namespace argo-rollouts
+          kubectl -n argo-rollouts apply -f https://github.com/argoproj/argo-rollouts/releases/download/v1.9.3/install.yaml
+          kubectl wait --for=condition=Established crd/rollouts.argoproj.io --timeout=120s
+          kubectl -n argo-rollouts rollout status deployment/argo-rollouts --timeout=180s
+      - name: Ejecutar Canary y Blue-Green
+        run: bash scripts/validar.sh evidencias
+      - name: Capturar salidas de ejecución
+        if: always()
+        run: |
+          if compgen -G "evidencias/*.log" > /dev/null; then
+            python3 scripts/capturar.py evidencias
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-argo-rollouts
+          path: argo-rollouts-lab/evidencias/
+          if-no-files-found: ignore

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-bluegreen-active
+  namespace: entrega-progresiva
+spec:
+  selector:
+    app: demo-bluegreen
+  ports:
+    - port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-bluegreen-preview
+  namespace: entrega-progresiva
+spec:
+  selector:
+    app: demo-bluegreen
+  ports:
+    - port: 80
+      targetPort: http
